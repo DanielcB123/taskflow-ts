@@ -1,6 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3'
 import { usePage } from '@inertiajs/vue3'
+import type { AuthUser } from '@/types/domain'
 
 defineProps({
   canResetPassword: {
@@ -13,9 +14,9 @@ defineProps({
   },
 })
 
-const page = usePage()
+const page = usePage<{ auth?: { user?: AuthUser | null } }>()
 
-const form = useForm({
+const form = useForm<{ email: string; password: string; remember: boolean }>({
   email: '',
   password: '',
   remember: false,

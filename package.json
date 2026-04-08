@@ -3,11 +3,13 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "typecheck": "vue-tsc --noEmit"
     },
     "devDependencies": {
         "@inertiajs/vue3": "^2.0.0",
         "@tailwindcss/forms": "^0.5.3",
+        "@types/node": "^25.5.2",
         "@vitejs/plugin-vue": "^5.0.0",
         "autoprefixer": "^10.4.12",
         "axios": "^1.7.4",
@@ -15,8 +17,10 @@
         "laravel-vite-plugin": "^1.2.0",
         "postcss": "^8.4.31",
         "tailwindcss": "^3.2.1",
+        "typescript": "^6.0.2",
         "vite": "^6.0.11",
-        "vue": "^3.4.0"
+        "vue": "^3.4.0",
+        "vue-tsc": "^3.2.6"
     },
     "dependencies": {
         "canvas-confetti": "^1.9.4",

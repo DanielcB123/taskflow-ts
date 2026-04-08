@@ -1,29 +1,43 @@
-<script setup>
+<script setup lang="ts">
 // Dashboard.vue
-import { onMounted, ref, computed } from 'vue';
+import { onMounted, ref, computed, type PropType } from 'vue';
 import axios from 'axios';
 import { useTasks } from '@/Composables/useTasks';
 import TaskColumn from '@/Components/TaskColumn.vue';
 import CreateTaskModal from '@/Components/CreateTaskModal.vue';
 import CommandPalette from '@/Components/CommandPalette.vue';
 import { toast } from 'vue3-toastify';
+import type {
+  AuthUser,
+  Task,
+  TaskCreatePayload,
+  TaskEditPayload,
+  TaskStatus,
+  TeamMember,
+} from '@/types/domain';
 
+type TaskColumnInstance = InstanceType<typeof TaskColumn>;
+type AssignedFilter = 'all' | 'me' | number | '';
 
-const todoColumnRef       = ref(null);
-const inProgressColumnRef = ref(null);
-const doneColumnRef       = ref(null);
-const activeColumn        = ref(null);
+const todoColumnRef = ref<TaskColumnInstance | HTMLElement | null>(null);
+const inProgressColumnRef = ref<TaskColumnInstance | HTMLElement | null>(null);
+const doneColumnRef = ref<TaskColumnInstance | HTMLElement | null>(null);
+const activeColumn = ref<TaskStatus | null>(null);
 
-const isDark              = ref(false);
+const isDark = ref(false);
 
 const props = defineProps({
-  auth: { type: Object, required: false, default: () => ({}) },
+  auth: {
+    type: Object as PropType<{ user?: AuthUser | null }>,
+    required: false,
+    default: () => ({}),
+  },
   teamMembers: {
-    type: Array,
+    type: Array as PropType<TeamMember[]>,
     default: () => [],
   },
   errors: {
-    type: Object,
+    type: Object as PropType<Record<string, unknown>>,
     default: () => ({}),
   },
 });
@@ -32,17 +46,17 @@ const showCreate = ref(false);
 const showCommandPalette = ref(false);
 
 // local filter for "All" vs "My tasks"
-const assignedFilter = ref('all'); // 'all' | 'me'
+const assignedFilter = ref<AssignedFilter>('all'); // 'all' | 'me'
 
-const currentUserId = computed(() => props.auth?.user?.id ?? null);
-const currentUser   = computed(() => props.auth?.user ?? null);
+const currentUserId = computed<number | null>(() => props.auth?.user?.id ?? null);
+const currentUser = computed<AuthUser | null>(() => props.auth?.user ?? null);
 
-const currentMember = computed(() => {
+const currentMember = computed<TeamMember | null>(() => {
   if (!currentUser.value) return null;
-  return props.teamMembers.find(m => m.id === currentUser.value.id) ?? null;
+  return props.teamMembers.find((m) => m.id === currentUser.value.id) ?? null;
 });
 
-const filteredUserId = computed(() => {
+const filteredUserId = computed<number | null>(() => {
   // "My tasks"
   if (assignedFilter.value === 'me' && currentUserId.value) {
     return Number(currentUserId.value);
@@ -86,7 +100,7 @@ const {
 /**
  * Filtered columns (client-side "My tasks")
  */
-const filteredTodoTasks = computed(() => {
+const filteredTodoTasks = computed<Task[]>(() => {
   const uid = filteredUserId.value;
   const q = search.value.trim().toLowerCase();
 
@@ -108,7 +122,7 @@ const filteredTodoTasks = computed(() => {
 });
 
 
-const filteredInProgressTasks = computed(() => {
+const filteredInProgressTasks = computed<Task[]>(() => {
   const uid = filteredUserId.value;
   const q = search.value.trim().toLowerCase();
 
@@ -129,7 +143,7 @@ const filteredInProgressTasks = computed(() => {
   });
 });
 
-const filteredDoneTasks = computed(() => {
+const filteredDoneTasks = computed<Task[]>(() => {
   const uid = filteredUserId.value;
   const q = search.value.trim().toLowerCase();
 
@@ -152,17 +166,22 @@ const filteredDoneTasks = computed(() => {
 
 
 
-async function ensureApiKey() {
+type ApiKeyResponse = {
+  success?: boolean;
+  api_key?: string;
+};
+
+async function ensureApiKey(): Promise<string | null> {
   const existing = window.localStorage.getItem('taskflow_api_key');
   if (existing) return existing;
 
   try {
-    const { data } = await axios.get('/api-token');
+    const { data } = await axios.get<ApiKeyResponse>('/api-token');
     if (data.success && data.api_key) {
       window.localStorage.setItem('taskflow_api_key', data.api_key);
       return data.api_key;
     }
-  } catch (e) {
+  } catch {
     toast.error('Could not get API key. Please log in again.');
   }
 
@@ -192,7 +211,7 @@ onMounted(async () => {
 });
 
 
-function handleSwitchColumn(status) {
+function handleSwitchColumn(status: 'all' | TaskStatus) {
   if (status === 'all') {
     activeColumn.value = null;
     return;
@@ -200,7 +219,7 @@ function handleSwitchColumn(status) {
 
   activeColumn.value = status;
 
-  const map = {
+  const map: Record<TaskStatus, typeof todoColumnRef> = {
     todo: todoColumnRef,
     in_progress: inProgressColumnRef,
     done: doneColumnRef,
@@ -213,17 +232,18 @@ function handleSwitchColumn(status) {
     return;
   }
 
-  const el = refObj.value.$el ?? refObj.value;
+  const refValue = refObj.value;
+  const el = (refValue as { $el?: HTMLElement } | null)?.$el ?? refValue;
 
-  if (el && el.scrollIntoView) {
-    el.scrollIntoView({
+  if (el && 'scrollIntoView' in el) {
+    (el as HTMLElement).scrollIntoView({
       behavior: 'smooth',
       block: 'center',
     });
   }
 }
 
-function applyTheme(theme) {
+function applyTheme(theme: 'dark' | 'light') {
   const root = document.documentElement;
 
   if (theme === 'dark') {
@@ -243,33 +263,37 @@ function toggleTheme() {
 }
 
 
-function handleMove({ id, status, position }) {
+function handleMove(payload: { id: number; status: TaskStatus; position: number }) {
+  const { id, status, position } = payload;
   moveTask(id, status, position);
 }
 
-function handleEdit({ task, fields }) {
+function handleEdit(payload: { task: Task; fields: TaskEditPayload }) {
+  const { task, fields } = payload;
   updateTaskInline(task.id, fields);
 }
 
-function handleDelete({ task }) {
+function handleDelete(payload: { task: Task }) {
+  const { task } = payload;
   deleteTask(task.id);
 }
 
-function handleAssign({ task, userId }) {
+function handleAssign(payload: { task: Task; userId: number | string | null }) {
+  const { task, userId } = payload;
   assignTask(task.id, userId);
 }
 
-async function handleCreate(payload) {
+async function handleCreate(payload: TaskCreatePayload): Promise<void> {
   const created = await createTask(payload);
   if (created) {
     showCreate.value = false;
   }
 }
 
-async function handleLogout() {
+async function handleLogout(): Promise<void> {
   try {
     await axios.post('/logout');
-  } catch (e) {
+  } catch {
     toast.error('There was a problem logging you out. Please try again.');
     return;
   }
@@ -282,16 +306,16 @@ async function handleLogout() {
 /**
  * Command palette / filters
  */
-function handleSetSearch(value) {
+function handleSetSearch(value: string) {
   search.value = value || '';
 }
 
-function handleSetFilterAssigned(value) {
+function handleSetFilterAssigned(value: AssignedFilter) {
   assignedFilter.value = value;
 }
 
 
-function handleMarkTaskDone(taskId) {
+function handleMarkTaskDone(taskId: number) {
   updateTaskInline(taskId, { status: 'done' });
 }
 </script>

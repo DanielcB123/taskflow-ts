@@ -1,21 +1,27 @@
-<script setup>
-import { computed, ref, watch } from 'vue';
+<script setup lang="ts">
+import { computed, ref, watch, type PropType } from 'vue';
+import type { Task, TaskEditPayload, TaskPriority, Tag, TeamMember } from '@/types/domain';
 
 const props = defineProps({
-  task: { type: Object, required: true },
-  teamMembers: { type: Array, default: () => [] },
+  task: { type: Object as PropType<Task>, required: true },
+  teamMembers: { type: Array as PropType<TeamMember[]>, default: () => [] },
 });
 
-const emits = defineEmits(['edit', 'delete', 'assign', 'drag-start']);
+const emits = defineEmits<{
+  (e: 'edit', fields: TaskEditPayload): void;
+  (e: 'delete'): void;
+  (e: 'assign', userId: number | string | null): void;
+  (e: 'drag-start', task: Task): void;
+}>();
 
 const isEditingTitle = ref(false);
 const isEditingDescription = ref(false);
 const localTitle = ref(props.task.title);
 const localDescription = ref(props.task.description || '');
-const localAssignedId = ref(props.task.assigned_to || '');
+const localAssignedId = ref<number | string>(props.task.assigned_to ?? '');
 
 // local tag state for inline edits
-const localTags = ref(props.task.tags ? [...props.task.tags] : []);
+const localTags = ref<Tag[]>(props.task.tags ? [...props.task.tags] : []);
 const isAddingTag = ref(false);
 const newTagName = ref('');
 const newTagColor = ref('#0ea5e9');
@@ -49,7 +55,7 @@ watch(
   }
 );
 
-const priorities = ['high', 'medium', 'low'];
+const priorities: TaskPriority[] = ['high', 'medium', 'low'];
 
 const priorityColor = computed(() => {
   switch (props.task.priority) {
@@ -86,7 +92,8 @@ function onDescriptionBlur() {
   }
 }
 
-function onDragStart(e) {
+function onDragStart(e: DragEvent) {
+  if (!e.dataTransfer) return;
   e.dataTransfer.effectAllowed = 'move';
   e.dataTransfer.setData('text/plain', String(props.task.id));
   emits('drag-start', props.task);
@@ -99,7 +106,7 @@ function onAssignChange() {
 /**
  * Inline tags
  */
-function syncAndEmitTags(updated) {
+function syncAndEmitTags(updated: Tag[]) {
   localTags.value = updated;
 
   // strip out any extra properties, send only what backend expects
@@ -112,7 +119,7 @@ function syncAndEmitTags(updated) {
   });
 }
 
-function handleRemoveTag(tagToRemove) {
+function handleRemoveTag(tagToRemove: Tag) {
   const updated = localTags.value.filter((tag) => {
     if (tag.id && tagToRemove.id) {
       return tag.id !== tagToRemove.id;
@@ -139,7 +146,7 @@ function submitAddTag() {
     return;
   }
 
-  const newTag = {
+  const newTag: Tag = {
     name: newTagName.value.trim(),
     color: newTagColor.value || '#0ea5e9',
   };

@@ -1,18 +1,22 @@
-<script setup>
-import { ref, watch, computed } from 'vue';
+<script setup lang="ts">
+import { ref, watch, computed, type PropType } from 'vue';
+import type { Tag, TaskCreatePayload, TaskPriority, TeamMember } from '@/types/domain';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
-  teamMembers: { type: Array, default: () => [] },
+  teamMembers: { type: Array as PropType<TeamMember[]>, default: () => [] },
 });
 
-const emits = defineEmits(['close', 'submit']);
+const emits = defineEmits<{
+  (e: 'close'): void;
+  (e: 'submit', payload: TaskCreatePayload): void;
+}>();
 
 const title = ref('');
 const description = ref('');
-const priority = ref('medium');
+const priority = ref<TaskPriority>('medium');
 const assignedTo = ref('');
-const tags = ref([]);
+const tags = ref<Tag[]>([]);
 
 const newTagName = ref('');
 const newTagColor = ref('#0ea5e9');
@@ -49,25 +53,27 @@ function addTag() {
   newTagName.value = '';
 }
 
-function removeTag(index) {
+function removeTag(index: number) {
   tags.value.splice(index, 1);
 }
 
 function handleSubmit() {
   if (!title.value.trim()) return;
 
-  emits('submit', {
+  const payload: TaskCreatePayload = {
     title: title.value.trim(),
     description: description.value.trim() || null,
     priority: priority.value,
     assigned_to: assignedTo.value ? Number(assignedTo.value) : null,
     tags: tags.value,
     status: 'todo',
-  });
+  };
+
+  emits('submit', payload);
 }
 
 
-function handleOverlayClick(e) {
+function handleOverlayClick(e: MouseEvent) {
   if (e.target === e.currentTarget) {
     emits('close');
   }

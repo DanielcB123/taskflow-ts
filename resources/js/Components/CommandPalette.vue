@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 //CommandPalette.vue
 import {
   ref,
@@ -7,28 +7,53 @@ import {
   onBeforeUnmount,
   watch,
   nextTick,
+  type PropType,
 } from 'vue';
+import type { Task, TaskStatus, TeamMember } from '@/types/domain';
 
 const props = defineProps({
   show: { type: Boolean, default: false },
-  tasks: { type: Array, default: () => [] },
-  teamMembers: { type: Array, default: () => [] },
-  currentUserId: { type: Number, default: null },
+  tasks: { type: Array as PropType<Task[]>, default: () => [] },
+  teamMembers: { type: Array as PropType<TeamMember[]>, default: () => [] },
+  currentUserId: { type: Number as PropType<number | null>, default: null },
 });
 
-const emits = defineEmits([
-  'update:show',
-  'create-task',
-  'set-search',
-  'set-filter-assigned',
-  'switch-column',
-  'mark-task-done',
-]);
+const emits = defineEmits<{
+  (e: 'update:show', value: boolean): void;
+  (e: 'create-task'): void;
+  (e: 'set-search', value: string): void;
+  (e: 'set-filter-assigned', value: FilterPayload): void;
+  (e: 'switch-column', value: ColumnPayload): void;
+  (e: 'mark-task-done', taskId: number): void;
+}>();
+
+type FilterPayload = 'all' | 'me' | number;
+type ColumnPayload = 'all' | TaskStatus;
+type BaseCommand = {
+  id: string;
+  type: 'command';
+  label: string;
+  description?: string;
+  shortcut?: string;
+};
+type CommandItem =
+  | (BaseCommand & { command: 'create-task' })
+  | (BaseCommand & { command: 'search' })
+  | (BaseCommand & { command: 'set-filter-assigned'; payload: FilterPayload })
+  | (BaseCommand & { command: 'switch-column'; payload: ColumnPayload });
+type TaskItem = {
+  id: string;
+  type: 'task';
+  label: string;
+  description?: string;
+  taskId: number;
+};
+type ResultItem = CommandItem | TaskItem;
 
 const isOpen = ref(false);
 const query = ref('');
 const selectedIndex = ref(0);
-const inputRef = ref(null);
+const inputRef = ref<HTMLInputElement | null>(null);
 
 watch(
   () => props.show,
@@ -86,8 +111,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onGlobalKeydown);
 });
 
-const baseCommands = computed(() => {
-  const items = [];
+const baseCommands = computed<CommandItem[]>(() => {
+  const items: CommandItem[] = [];
 
   items.push({
     id: 'cmd-new-task',
@@ -178,7 +203,7 @@ const baseCommands = computed(() => {
   return items;
 });
 
-const taskResults = computed(() => {
+const taskResults = computed<TaskItem[]>(() => {
   const raw = query.value.trim().toLowerCase();
   const isTaskSearch = raw.startsWith('/');
   const q = (isTaskSearch ? raw.slice(1) : raw).trim(); // strip leading '/'
@@ -191,7 +216,7 @@ const taskResults = computed(() => {
     return title.includes(q) || desc.includes(q);
   });
 
-  return matches.slice(0, 6).map((t) => ({
+  return matches.slice(0, 6).map((t): TaskItem => ({
     id: `task-${t.id}`,
     type: 'task',
     label: t.title || '(Untitled task)',
@@ -202,7 +227,7 @@ const taskResults = computed(() => {
 
 
 
-const filteredCommands = computed(() => {
+const filteredCommands = computed<CommandItem[]>(() => {
   const raw = query.value.trim().toLowerCase();
   const isTaskSearch = raw.startsWith('/');
   const q = (isTaskSearch ? raw.slice(1) : raw).trim();
@@ -222,7 +247,7 @@ const filteredCommands = computed(() => {
 });
 
 
-const results = computed(() => {
+const results = computed<ResultItem[]>(() => {
   return [...filteredCommands.value, ...taskResults.value];
 });
 
@@ -235,7 +260,7 @@ watch(
   }
 );
 
-function moveSelection(delta) {
+function moveSelection(delta: number) {
   const len = results.value.length;
   if (!len) return;
 
@@ -261,7 +286,7 @@ function selectCurrent() {
 }
 
 
-function runCommand(item) {
+function runCommand(item: CommandItem) {
   switch (item.command) {
     case 'create-task':
       emits('create-task');

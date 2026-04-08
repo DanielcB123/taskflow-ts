@@ -1,22 +1,23 @@
-<script setup>
-import { ref, computed } from 'vue';
+<script setup lang="ts">
+import { ref, computed, type PropType } from 'vue';
 import TaskCard from '@/Components/TaskCard.vue';
+import type { Task, TaskEditPayload, TaskStatus, TeamMember } from '@/types/domain';
 
 const props = defineProps({
   title: { type: String, required: true },
-  status: { type: String, required: true },
-  tasks: { type: Array, required: true },
+  status: { type: String as PropType<TaskStatus>, required: true },
+  tasks: { type: Array as PropType<Task[]>, required: true },
   isLoading: { type: Boolean, default: false },
-  teamMembers: { type: Array, default: () => [] },
+  teamMembers: { type: Array as PropType<TeamMember[]>, default: () => [] },
 });
 
-const emits = defineEmits([
-  'move-task',
-  'edit-task',
-  'delete-task',
-  'assign-task',
-  'open-create',
-]);
+const emits = defineEmits<{
+  (e: 'move-task', payload: { id: number; status: TaskStatus; position: number }): void;
+  (e: 'edit-task', payload: { task: Task; fields: TaskEditPayload }): void;
+  (e: 'delete-task', payload: { task: Task }): void;
+  (e: 'assign-task', payload: { task: Task; userId: number | string | null }): void;
+  (e: 'open-create'): void;
+}>();
 
 const isDragOver = ref(false);
 
@@ -26,8 +27,9 @@ const taskCountLabel = computed(() => {
     : `${props.tasks.length} tasks`;
 });
 
-function onDrop(e) {
+function onDrop(e: DragEvent) {
   e.preventDefault();
+  if (!e.dataTransfer) return;
   const id = Number(e.dataTransfer.getData('text/plain'));
   isDragOver.value = false;
   if (!id) return;
@@ -36,13 +38,14 @@ function onDrop(e) {
   emits('move-task', { id, status: props.status, position });
 }
 
-function onDragOver(e) {
+function onDragOver(e: DragEvent) {
   e.preventDefault();
+  if (!e.dataTransfer) return;
   e.dataTransfer.dropEffect = 'move';
   isDragOver.value = true;
 }
 
-function onDragLeave(e) {
+function onDragLeave(e: DragEvent) {
   if (e.currentTarget === e.target) {
     isDragOver.value = false;
   }
